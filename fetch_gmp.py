@@ -5,7 +5,6 @@ import requests
 from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
-# Telegram কনফিগারেশন (GitHub Secrets থেকে নেবে)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
 
@@ -18,7 +17,6 @@ def get_ist_time():
     return ist_now.strftime("%d %b %Y, %I:%M %p")
 
 def extract_gmp_percent(gmp_text):
-    """GMP টেক্সট থেকে শতাংশ (যেমন 25.5%) বের করে"""
     if not gmp_text:
         return 0.0
     match = re.search(r'\(([-+]?\d*\.?\d+)%\)', gmp_text)
@@ -42,10 +40,13 @@ def send_telegram_alert(ipos):
     for ipo in ipos:
         name = ipo["name"]
         gmp_pct = ipo["gmp_pct"]
-        # আগে পাঠানো না হয়ে থাকলে বা GMP 5%-এর বেশি বাড়লে অ্যালার্ট যাবে
         if name not in cache or abs(gmp_pct - cache[name]) >= 5:
             new_alerts.append(ipo)
             cache[name] = gmp_pct
+
+    # ক্যাশ ফাইল সবসময় তৈরি রাখা যাতে git add ফেইল না করে
+    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(cache, f, indent=2, ensure_ascii=False)
 
     if not new_alerts:
         print("নতুন কোনো GMP অ্যালার্ট নেই।")
@@ -66,17 +67,11 @@ def send_telegram_alert(ipos):
         )
 
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload = {
-        "chat_id": TELEGRAM_CHAT_ID,
-        "text": msg,
-        "parse_mode": "Markdown"
-    }
+    payload = {"chat_id": TELEGRAM_CHAT_ID, "text": msg, "parse_mode": "Markdown"}
     try:
         r = requests.post(url, json=payload, timeout=15)
         if r.status_code == 200:
             print("Telegram অ্যালার্ট সফলভাবে পাঠানো হয়েছে।")
-            with open(CACHE_FILE, "w", encoding="utf-8") as f:
-                json.dump(cache, f, indent=2, ensure_ascii=False)
         else:
             print("Telegram এরর:", r.text)
     except Exception as e:
@@ -88,16 +83,19 @@ def fetch_ipo_data():
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
 
-    response = requests.get(url, headers=headers, timeout=20)
-    response.raise_for_status()
-    soup = BeautifulSoup(response.text, "html.parser")
+    try:
+        response = requests.get(url, headers=headers, timeout=20)
+        response.raise_for_status()
+    except Exception as e:
+        print("ওয়েবসাইট লোড করতে সমস্যা:", e)
+        return []
 
+    soup = BeautifulSoup(response.text, "html.parser")
     table = soup.find("table")
     if not table:
         print("টেবিল পাওয়া যায়নি!")
         return []
 
-    # হেডার থেকে কলামের ইনডেক্স অটো-ডিটেক্ট করা
     headers_row = [th.get_text(" ", strip=True).lower() for th in table.find_all("th")]
     
     def find_col(keywords, default=None):
@@ -112,24 +110,27 @@ def fetch_ipo_data():
     idx_open = find_col(["open"], None)
     idx_close = find_col(["close"], None)
     idx_listing = find_col(["listing"], None)
+    idx_qib = find_col(["qib"], None)
+    idx_nii = find_col(["nii", "hni"], None)
+    idx_rtl = find_col(["rii", "retail"], None)
 
     filtered_ipos = []
+    tbody = table.find("tbody")
+    if not tbody:
+        return []
 
-    for row in table.find("tbody").find_all("tr"):
+    for row in tbody.find_all("tr"):
         cols = row.find_all("td")
         if len(cols) < 4:
             continue
 
         raw_name = cols[idx_name].get_text(" ", strip=True)
         
-        # ১. শুধুমাত্র Ongoing (O) বা Upcoming (U) রাখবে, Listed (L) বাদ দেবে
-        status = "Upcoming"
         if re.search(r'\bO\b', raw_name) or "Open" in raw_name:
             status = "Ongoing"
         elif re.search(r'\bU\b', raw_name) or "Upcoming" in raw_name:
             status = "Upcoming"
         else:
-            # লিস্টেড বা ক্লোজড আইপিও স্কিপ করা হবে
             continue
 
         clean_name = re.sub(r'\s+(O|U|L|CT|Open|Upcoming|Listed)$', '', raw_name).strip()
@@ -138,7 +139,6 @@ def fetch_ipo_data():
         gmp_text = cols[idx_gmp].get_text(" ", strip=True) if idx_gmp is not None and idx_gmp < len(cols) else "-"
         gmp_pct = extract_gmp_percent(gmp_text)
 
-        # ২. ফিল্টার: Mainboard >= 20% এবং SME >= 40%
         if is_sme and gmp_pct < 40.0:
             continue
         if not is_sme and gmp_pct < 20.0:
@@ -148,15 +148,10 @@ def fetch_ipo_data():
         open_date = cols[idx_open].get_text(" ", strip=True) if idx_open is not None and idx_open < len(cols) else "-"
         close_date = cols[idx_close].get_text(" ", strip=True) if idx_close is not None and idx_close < len(cols) else "-"
         listing_date = cols[idx_listing].get_text(" ", strip=True) if idx_listing is not None and idx_listing < len(cols) else "-"
-
-        # সাবস্ক্রিপশন ব্রেকডাউন (যদি পেজে আলাদা কলামে থাকে বা ডিটেইল লিংকে)
-        qib, nii, retail = "-", "-", "-"
-        idx_qib = find_col(["qib"], None)
-        idx_nii = find_col(["nii", "hni"], None)
-        idx_rtl = find_col(["rii", "retail"], None)
-        if idx_qib is not None and idx_qib < len(cols): qib = cols[idx_qib].get_text(" ", strip=True)
-        if idx_nii is not None and idx_nii < len(cols): nii = cols[idx_nii].get_text(" ", strip=True)
-        if idx_rtl is not None and idx_rtl < len(cols): retail = cols[idx_rtl].get_text(" ", strip=True)
+        
+        qib = cols[idx_qib].get_text(" ", strip=True) if idx_qib is not None and idx_qib < len(cols) else "-"
+        nii = cols[idx_nii].get_text(" ", strip=True) if idx_nii is not None and idx_nii < len(cols) else "-"
+        retail = cols[idx_rtl].get_text(" ", strip=True) if idx_rtl is not None and idx_rtl < len(cols) else "-"
 
         filtered_ipos.append({
             "name": clean_name,
@@ -184,6 +179,11 @@ def main():
 
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
+
+    # ক্যাশ ফাইল না থাকলে তৈরি করা
+    if not os.path.exists(CACHE_FILE):
+        with open(CACHE_FILE, "w", encoding="utf-8") as f:
+            json.dump({}, f)
 
     print(f"মোট {len(ipos)}টি ফিল্টার্ড IPO সেভ করা হয়েছে।")
     send_telegram_alert(ipos)
