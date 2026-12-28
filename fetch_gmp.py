@@ -132,10 +132,11 @@ def fetch_ipo_gmp():
     soup = BeautifulSoup(response.text, "html.parser")
     table = soup.find("table", id="mainTable") or soup.find("table")
     if not table:
-        print("টেবিল পাওয়া যায়নি। HTML স্ট্রাকচার বদলে থাকতে পারে।")
+        print("টেবিল পাওয়া যায়নি। HTML স্ট্রাকচার বদলে থাকতে পারে বা পেজটি JS দিয়ে লোড হচ্ছে।")
         return
 
     rows = table.find("tbody").find_all("tr") if table.find("tbody") else table.find_all("tr")[1:]
+    print(f"মোট {len(rows)}টি রো পাওয়া গেছে।")
 
     cache = load_cache()
     new_cache = {}
@@ -146,20 +147,29 @@ def fetch_ipo_gmp():
 
     for row in rows:
         td_list = row.find_all("td")
-        if len(td_list) < 5:
+        if len(td_list) < 3:
             continue
 
         cols = [td.get_text(" ", strip=True) for td in td_list]
-        raw_name, raw_price, raw_gmp = cols[0], cols[1], cols[2]
+        raw_name = cols[0]
+        raw_price = cols[1] if len(cols) > 1 else "-"
+        
+        # যেকোনো কলাম থেকে GMP% খোঁজা (সাধারণত cols[2] বা cols[3]-এ থাকে)
+        raw_gmp = cols[2] if len(cols) > 2 else ""
+        pct_match = re.search(r"(-?\d+(?:\.\d+)?)\s*%", raw_gmp)
+        if not pct_match:
+            for c in cols[1:5]:
+                m = re.search(r"(-?\d+(?:\.\d+)?)\s*%", c)
+                if m:
+                    raw_gmp = c
+                    pct_match = m
+                    break
 
         row_text = " ".join(cols).lower()
         if "listed" in row_text or "closed" in row_text:
             continue
 
-        pct_match = re.search(r"(\d+(?:\.\d+)?)\s*%", raw_gmp)
-        if not pct_match:
-            continue
-        gmp_pct = float(pct_match.group(1))
+        gmp_pct = float(pct_match.group(1)) if pct_match else 0.0
 
         is_sme = "sme" in raw_name.lower() or "bse sme" in row_text or "nse sme" in row_text
         clean_name = re.sub(r"\s+(Open|Upcoming|Close|Listed).*", "", raw_name, flags=re.IGNORECASE).strip()
@@ -182,7 +192,7 @@ def fetch_ipo_gmp():
             "name": clean_name,
             "type": "SME" if is_sme else "Mainboard",
             "price": raw_price,
-            "gmp": raw_gmp,
+            "gmp": raw_gmp if raw_gmp else "0%",
             "gmp_pct": gmp_pct,
             "subscription": sub["Total"],
             "rating": f"QIB: {sub['QIB']} | NII: {sub['NII']} | RTL: {sub['Retail']}",
