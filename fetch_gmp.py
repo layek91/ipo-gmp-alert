@@ -202,4 +202,35 @@ def fetch_ipo_gmp():
         save_cache(new_cache)
 
 if __name__ == "__main__":
-    fetch_ipo_gmp()
+    fetch_ipo_gmp() 
+    import json
+from datetime import datetime
+
+# আপনার স্ক্র্যাপ করা ডেটাগুলোকে একটি লিস্টে সাজান (উদাহরণস্বরূপ)
+# আপনার মূল কোডের ভ্যারিয়েবলগুলো এখানে বসিয়ে দেবেন
+ipo_list = [
+    {
+        "name": "Carlsberg India",
+        "gmp": "₹45 (12%)",
+        "subscription": "5.47x",
+        "status": "Open",
+        "rating": "🔥🔥🔥"
+    },
+    {
+        "name": "Anjali Labtech",
+        "gmp": "₹80 (35%)",
+        "subscription": "7.40x",
+        "status": "Open",
+        "rating": "🔥🔥🔥🔥🔥"
+    }
+]
+
+output = {
+    "last_updated": datetime.now().strftime("%d %b %Y, %I:%M %p"),
+    "ipos": ipo_list
+}
+
+# JSON ফাইল সেভ করা
+with open("ipo_data.json", "w", encoding="utf-8") as f:
+    json.dump(output, f, ensure_ascii=False, indent=2)
+
