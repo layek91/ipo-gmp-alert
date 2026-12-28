@@ -1,4 +1,405 @@
 {
-  "last_updated": "28 Dec 2026, 02:32 PM",
-  "ipos": []
+  "last_updated": "28 Dec 2026, 02:57 PM",
+  "ipos": [
+    {
+      "name": "Conceptia Technologies NSE SME O",
+      "type": "SME",
+      "price": "🔥🔥🔥🔥🔥",
+      "gmp": "37.55x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Oswal Cables IPO O",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "0.33x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Transline Technologies IPO O",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "1.56x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Shriram Food Industry IPO O",
+      "type": "Mainboard",
+      "price": "🔥🔥",
+      "gmp": "2.71x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Supreet Chemicals IPO C",
+      "type": "Mainboard",
+      "price": "🔥🔥",
+      "gmp": "45.24x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Maharaja Polyfab BSE SME C",
+      "type": "SME",
+      "price": "",
+      "gmp": "1.32x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Krishna Buildspace IPO C",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "6.52x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Sagar Defence Engineering IPO C",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "1.84x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Neptune Holidays BSE SME C",
+      "type": "SME",
+      "price": "",
+      "gmp": "1.12x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Ecofuel Systems India NSE SME C Allotted",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "3.89x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "NDR InvIT Trust InvIT IPO C Allotted",
+      "type": "Mainboard",
+      "price": "",
+      "gmp": "0.01x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Sobo Films Holdings BSE SME C Allotted",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "1.44x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Anjali Labtech IPO [email protected] (49.8%)",
+      "type": "Mainboard",
+      "price": "🔥🔥🔥🔥🔥",
+      "gmp": "108.72x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Apar Advertisers BSE SME [email protected] (6.67%)",
+      "type": "SME",
+      "price": "",
+      "gmp": "10.08x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Appl Containers IPO [email protected] (3.79%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "8.55x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Carlsberg India IPO [email protected] (19.76%)",
+      "type": "Mainboard",
+      "price": "🔥🔥🔥🔥🔥",
+      "gmp": "64.75x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Hotel Polo Towers IPO [email protected] (-10.45%)",
+      "type": "Mainboard",
+      "price": "",
+      "gmp": "1.12x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Harit Industries NSE SME [email protected] (-5%)",
+      "type": "SME",
+      "price": "",
+      "gmp": "4.39x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Ujin Pharma IPO [email protected] (8.5%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "9.69x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Svatantra Microfin IPO [email protected] (1.82%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "2.45x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Sillverton Industries IPO [email protected] (-1.39%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "7.66x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Meta Tech Ventures BSE SME [email protected] (-20%)",
+      "type": "SME",
+      "price": "🔥🔥",
+      "gmp": "64.52x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Alps Digital Devices NSE SME [email protected] (0%)",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "21.92x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Dasra Healthcare NSE SME [email protected] (-7.22%)",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "2.12x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Paptech Corp BSE SME [email protected] (0.08%)",
+      "type": "SME",
+      "price": "",
+      "gmp": "1.14x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Govindah Nutrition BSE SME [email protected] (-20%)",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "2.18x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "OYO IPO [email protected] (3.85%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "1.89x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Atomberg Technologies IPO [email protected] (30.71%)",
+      "type": "Mainboard",
+      "price": "🔥🔥🔥🔥🔥",
+      "gmp": "132.64x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Lalbaba Engineering IPO [email protected] (25.6%)",
+      "type": "Mainboard",
+      "price": "🔥🔥🔥🔥",
+      "gmp": "66.16x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Social Worth Technologies IPO [email protected] (-0.59%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "2.85x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Aditya Creative Ornaments NSE SME [email protected] (-0.09%)",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "1.43x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "InCred Holdings IPO [email protected] (-0.15%)",
+      "type": "Mainboard",
+      "price": "",
+      "gmp": "4.5x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Veritas Finance IPO [email protected] (-7.41%)",
+      "type": "Mainboard",
+      "price": "",
+      "gmp": "1.1x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Mother Agri Food BSE SME [email protected] (7.14%)",
+      "type": "SME",
+      "price": "",
+      "gmp": "3.79x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Mehta Hitech IPO [email protected] (12.5%)",
+      "type": "Mainboard",
+      "price": "🔥🔥🔥",
+      "gmp": "83.03x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Milestone Gears IPO [email protected] (2.25%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "1.06x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Shreyas Fabtech NSE SME [email protected] (14.21%)",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "7.69x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Gujarat Victory Forging IPO [email protected] (0%)",
+      "type": "Mainboard",
+      "price": "🔥",
+      "gmp": "2.98x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Yogiraj Powertech NSE SME [email protected] (0%)",
+      "type": "SME",
+      "price": "🔥",
+      "gmp": "1.75x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    },
+    {
+      "name": "Cloud Interiors BSE SME [email protected] (-4.55%)",
+      "type": "SME",
+      "price": "",
+      "gmp": "21.14x",
+      "gmp_pct": 0.0,
+      "subscription": "-",
+      "rating": "QIB: - | NII: - | RTL: -",
+      "status": "Active"
+    }
+  ]
 }
