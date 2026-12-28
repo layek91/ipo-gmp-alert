@@ -185,9 +185,7 @@ def fetch_ipo_gmp():
             "gmp": raw_gmp,
             "gmp_pct": gmp_pct,
             "subscription": sub["Total"],
-            "qib": sub["QIB"],
-            "nii": sub["NII"],
-            "retail": sub["Retail"],
+            "rating": f"QIB: {sub['QIB']} | NII: {sub['NII']} | RTL: {sub['Retail']}",
             "status": status
         })
 
