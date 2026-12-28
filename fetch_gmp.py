@@ -1,6 +1,7 @@
 import os
 import re
 import json
+from datetime import datetime
 import requests
 from bs4 import BeautifulSoup
 
@@ -14,6 +15,7 @@ SME_THRESHOLD = 40.0        # SME: 40% বা তার বেশি
 
 URL = "https://www.investorgain.com/report/live-ipo-gmp/331/"
 CACHE_FILE = "sent_gmp_cache.json"
+DATA_FILE = "ipo_data.json"
 
 HEADERS = {
     "User-Agent": (
@@ -36,6 +38,15 @@ def load_cache():
 def save_cache(data):
     with open(CACHE_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
+
+def save_ipo_data(ipo_list):
+    output = {
+        "last_updated": datetime.now().strftime("%d %b %Y, %I:%M %p"),
+        "ipos": ipo_list
+    }
+    with open(DATA_FILE, "w", encoding="utf-8") as f:
+        json.dump(output, f, ensure_ascii=False, indent=2)
+    print(f"{DATA_FILE} সফলভাবে আপডেট হয়েছে ({len(ipo_list)}টি IPO)।")
 
 def send_telegram_message(message):
     if not BOT_TOKEN or not CHAT_ID:
@@ -129,6 +140,7 @@ def fetch_ipo_gmp():
     cache = load_cache()
     new_cache = {}
 
+    all_ipos_for_app = []
     mainboard_updates = []
     sme_updates = []
 
@@ -152,15 +164,37 @@ def fetch_ipo_gmp():
         is_sme = "sme" in raw_name.lower() or "bse sme" in row_text or "nse sme" in row_text
         clean_name = re.sub(r"\s+(Open|Upcoming|Close|Listed).*", "", raw_name, flags=re.IGNORECASE).strip()
 
-        # শর্ত যাচাই
-        meets_threshold = (is_sme and gmp_pct >= SME_THRESHOLD) or (not is_sme and gmp_pct >= MAINBOARD_THRESHOLD)
-        if not meets_threshold:
-            continue
+        # স্ট্যাটাস বের করা
+        if "open" in row_text:
+            status = "Open"
+        elif "upcoming" in row_text:
+            status = "Upcoming"
+        else:
+            status = "Active"
 
         # লিংক থেকে সাবস্ক্রিপশন ডেটা আনা
         link_tag = td_list[0].find("a", href=True)
         ipo_url = link_tag["href"] if link_tag else None
         sub = get_subscription_details(ipo_url)
+
+        # ওয়েব অ্যাপের (ipo_data.json) জন্য সব সক্রিয় IPO সেভ করা
+        all_ipos_for_app.append({
+            "name": clean_name,
+            "type": "SME" if is_sme else "Mainboard",
+            "price": raw_price,
+            "gmp": raw_gmp,
+            "gmp_pct": gmp_pct,
+            "subscription": sub["Total"],
+            "qib": sub["QIB"],
+            "nii": sub["NII"],
+            "retail": sub["Retail"],
+            "status": status
+        })
+
+        # টেলিগ্রাম অ্যালার্টের শর্ত যাচাই
+        meets_threshold = (is_sme and gmp_pct >= SME_THRESHOLD) or (not is_sme and gmp_pct >= MAINBOARD_THRESHOLD)
+        if not meets_threshold:
+            continue
 
         # ডুপ্লিকেট চেক করার জন্য ইউনিক সিগনেচার
         signature = f"{raw_gmp}|{sub['QIB']}|{sub['NII']}|{sub['Retail']}"
@@ -180,7 +214,10 @@ def fetch_ipo_gmp():
             else:
                 mainboard_updates.append(record)
 
-    # মেসেজ পাঠানো
+    # ওয়েব অ্যাপের জন্য লাইভ JSON ফাইল সেভ করা
+    save_ipo_data(all_ipos_for_app)
+
+    # টেলিগ্রামে মেসেজ পাঠানো
     if mainboard_updates or sme_updates:
         msg_parts = ["🚨 <b>হাই-GMP আইপিও ও সাবস্ক্রিপশন আপডেট</b>\n"]
 
@@ -202,35 +239,4 @@ def fetch_ipo_gmp():
         save_cache(new_cache)
 
 if __name__ == "__main__":
-    fetch_ipo_gmp() 
-    import json
-from datetime import datetime
-
-# আপনার স্ক্র্যাপ করা ডেটাগুলোকে একটি লিস্টে সাজান (উদাহরণস্বরূপ)
-# আপনার মূল কোডের ভ্যারিয়েবলগুলো এখানে বসিয়ে দেবেন
-ipo_list = [
-    {
-        "name": "Carlsberg India",
-        "gmp": "₹45 (12%)",
-        "subscription": "5.47x",
-        "status": "Open",
-        "rating": "🔥🔥🔥"
-    },
-    {
-        "name": "Anjali Labtech",
-        "gmp": "₹80 (35%)",
-        "subscription": "7.40x",
-        "status": "Open",
-        "rating": "🔥🔥🔥🔥🔥"
-    }
-]
-
-output = {
-    "last_updated": datetime.now().strftime("%d %b %Y, %I:%M %p"),
-    "ipos": ipo_list
-}
-
-# JSON ফাইল সেভ করা
-with open("ipo_data.json", "w", encoding="utf-8") as f:
-    json.dump(output, f, ensure_ascii=False, indent=2)
-
+    fetch_ipo_gmp()
