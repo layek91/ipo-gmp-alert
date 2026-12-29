@@ -1,265 +1,312 @@
 import os
 import re
 import json
+import html
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import requests
-from datetime import datetime, timedelta
 from bs4 import BeautifulSoup
 
-TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
-TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID")
-
-DATA_FILE = "ipo_data.json"
-CACHE_FILE = "sent_gmp_cache.json"
+IST = ZoneInfo("Asia/Kolkata")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 
 HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/122.0.0.0 Safari/537.36"
+        "Chrome/124.0.0.0 Safari/537.36"
     ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
 }
 
+# যেসব ওয়েবসাইট থেকে একে একে ডেটা আনার চেষ্টা করবে (Fallback order)
+SOURCES = [
+    {
+        "name": "InvestorGain",
+        "url": "https://www.investorgain.com/report/live-ipo-gmp/331/all/",
+        "type": "investorgain",
+    },
+    {
+        "name": "IPOWatch",
+        "url": "https://ipowatch.in/ipo-grey-market-premium-latest-ipo-gmp/",
+        "type": "ipowatch",
+    },
+    {
+        "name": "Chittorgarh",
+        "url": "https://www.chittorgarh.com/report/ipo-in-india-list-main-board-sme/82/",
+        "type": "generic",
+    },
+]
 
-def get_ist_time():
-    utc_now = datetime.utcnow()
-    ist_now = utc_now + timedelta(hours=5, minutes=30)
-    return ist_now.strftime("%d %b %Y, %I:%M %p")
 
-
-def extract_gmp_percent(text):
-    """যেকোনো টেক্সট থেকে GMP শতাংশ বের করবে"""
+def parse_float(text: str) -> float:
     if not text:
         return 0.0
-    match = re.search(r'([-+]?\d+(?:\.\d+)?)\s*%', text)
-    if match:
+    match = re.search(r"-?\d+(?:\.\d+)?", text.replace(",", ""))
+    return float(match.group()) if match else 0.0
+
+
+def parse_date(date_str: str):
+    if not date_str or date_str.strip() in ("-", "TBA", "", "NA"):
+        return None
+    cleaned = re.sub(r"(st|nd|rd|th)", "", date_str.strip(), flags=re.I)
+    now_year = datetime.now(IST).year
+    for fmt in ("%d-%b-%Y", "%d-%b", "%d %b %Y", "%d %b", "%d/%m/%Y", "%Y-%m-%d"):
         try:
-            return float(match.group(1))
+            dt = datetime.strptime(cleaned, fmt)
+            if dt.year == 1900:
+                dt = dt.replace(year=now_year)
+            return dt.date()
         except ValueError:
-            return 0.0
-    return 0.0
+            continue
+    return None
 
 
-def parse_generic_table(soup, source_name):
-    """যেকোনো ওয়েবসাইটের HTML টেবিল থেকে স্বয়ংক্রিয়ভাবে IPO ডেটা বের করবে"""
+def clean_ipo_name(raw_name: str):
+    is_sme = any(k in raw_name.upper() for k in ("SME", "NSE SME", "BSE SME"))
+    category = "SME" if is_sme else "Mainboard"
+    name = re.sub(r"\s*(NSE SME|BSE SME|SME|Mainboard|IPO)\s*", " ", raw_name, flags=re.I).strip()
+    return name[:18], category
+
+
+def find_col_index(headers, keywords):
+    """টেবিলের হেডার দেখে কলামের ইনডেক্স খুঁজে বের করে (লেআউট বদলালেও কাজ করবে)।"""
+    for idx, h in enumerate(headers):
+        h_low = h.lower()
+        if any(kw in h_low for kw in keywords):
+            return idx
+    return -1
+
+
+def parse_table_generic(soup, source_name):
+    """যেকোনো HTML টেবিল থেকে হেডার শনাক্ত করে IPO GMP ও সাবস্ক্রিপশন ডেটা বের করে।"""
     tables = soup.find_all("table")
-    if not tables:
-        print(f"[{source_name}] কোনো টেবিল পাওয়া যায়নি।")
-        return []
-
-    filtered_ipos = []
+    today = datetime.now(IST).date()
+    results = []
 
     for table in tables:
-        headers_row = [th.get_text(" ", strip=True).lower() for th in table.find_all("th")]
-        if not headers_row:
+        rows = table.find_all("tr")
+        if len(rows) < 2:
             continue
 
-        # শুধু সেই টেবিলটি নেবে যেখানে Name/IPO এবং GMP কলাম আছে
-        has_name = any(k in h for h in headers_row for k in ["name", "ipo", "company"])
-        has_gmp = any("gmp" in h for h in headers_row)
-        if not (has_name and has_gmp):
+        headers = [th.get_text(" ", strip=True) for th in rows[0].find_all(["th", "td"])]
+        name_idx = find_col_index(headers, ["name", "ipo", "company"])
+        gmp_idx = find_col_index(headers, ["gmp"])
+        if name_idx == -1 or gmp_idx == -1:
             continue
 
-        def find_col(keywords, default=None):
-            for i, h in enumerate(headers_row):
-                if any(k in h for k in keywords):
-                    return i
-            return default
+        open_idx = find_col_index(headers, ["open"])
+        close_idx = find_col_index(headers, ["close"])
+        qib_idx = find_col_index(headers, ["qib"])
+        snii_idx = find_col_index(headers, ["snii", "s-nii", "small nii", "shni"])
+        bnii_idx = find_col_index(headers, ["bnii", "b-nii", "big nii", "bhni"])
+        nii_idx = find_col_index(headers, ["nii", "hni"])
+        ret_idx = find_col_index(headers, ["retail", "rii", "ret"])
 
-        idx_name = find_col(["name", "ipo", "company"], 0)
-        idx_gmp = find_col(["gmp"], 1)
-        idx_est = find_col(["est", "gain", "listing %"], None)
-        idx_sub = find_col(["sub"], None)
-        idx_open = find_col(["open"], None)
-        idx_close = find_col(["close"], None)
-        idx_listing = find_col(["listing date", "listing"], None)
-        idx_qib = find_col(["qib"], None)
-        idx_nii = find_col(["nii", "hni"], None)
-        idx_rtl = find_col(["rii", "retail"], None)
-
-        tbody = table.find("tbody") or table
-        rows = tbody.find_all("tr")
-
-        for row in rows:
-            cols = row.find_all("td")
-            if len(cols) < 2:
+        for row in rows[1:]:
+            cols = [td.get_text(" ", strip=True) for td in row.find_all("td")]
+            if len(cols) <= max(name_idx, gmp_idx):
                 continue
 
-            raw_name = cols[idx_name].get_text(" ", strip=True) if idx_name < len(cols) else ""
+            raw_name = cols[name_idx]
             if not raw_name or len(raw_name) < 2:
                 continue
 
-            row_text = row.get_text(" ", strip=True).lower()
+            name, category = clean_ipo_name(raw_name)
+            gmp_text = cols[gmp_idx]
 
-            # স্ট্যাটাস চেক
-            if "listed" in row_text and "open" not in row_text and "upcoming" not in row_text:
-                continue
-            if "closed" in row_text and "open" not in row_text:
-                continue
+            # GMP % এবং টাকা বের করা
+            pct_match = re.search(r"(-?\d+(?:\.\d+)?)\s*%", gmp_text)
+            gmp_pct = float(pct_match.group(1)) if pct_match else 0.0
+            gmp_val = parse_float(gmp_text.split("(")[0])
 
-            if re.search(r'\b(o|open|ongoing|live)\b', row_text):
-                status = "Ongoing"
-            elif re.search(r'\b(u|upcoming)\b', row_text):
-                status = "Upcoming"
-            else:
-                # অনেক সাইটে স্ট্যাটাস কলাম থাকে না, সেখানে চলমান ধরে নেবে
-                status = "Ongoing/Upcoming"
+            open_str = cols[open_idx] if open_idx != -1 and open_idx < len(cols) else "-"
+            close_str = cols[close_idx] if close_idx != -1 and close_idx < len(cols) else "-"
+            close_dt = parse_date(close_str)
 
-            clean_name = re.sub(
-                r'\s+(O|U|L|CT|Open|Upcoming|Listed|Close|Closed|SME|BSE|NSE)$',
-                '',
-                raw_name,
-                flags=re.IGNORECASE,
-            ).strip()
-
-            is_sme = "sme" in row_text or "sme" in clean_name.lower()
-
-            gmp_text = cols[idx_gmp].get_text(" ", strip=True) if idx_gmp is not None and idx_gmp < len(cols) else "-"
-            est_text = cols[idx_est].get_text(" ", strip=True) if idx_est is not None and idx_est < len(cols) else ""
-            gmp_pct = extract_gmp_percent(f"{gmp_text} {est_text}")
-
-            # আপনার ফিল্টার: Mainboard >= 20%, SME >= 40%
-            if is_sme and gmp_pct < 40.0:
-                continue
-            if not is_sme and gmp_pct < 20.0:
+            # শর্ত ১: Close date পার হয়ে গেলে দেখাবে না
+            if close_dt and close_dt < today:
                 continue
 
-            sub_text = cols[idx_sub].get_text(" ", strip=True) if idx_sub is not None and idx_sub < len(cols) else "-"
-            open_date = cols[idx_open].get_text(" ", strip=True) if idx_open is not None and idx_open < len(cols) else "-"
-            close_date = cols[idx_close].get_text(" ", strip=True) if idx_close is not None and idx_close < len(cols) else "-"
-            listing_date = cols[idx_listing].get_text(" ", strip=True) if idx_listing is not None and idx_listing < len(cols) else "-"
-            qib = cols[idx_qib].get_text(" ", strip=True) if idx_qib is not None and idx_qib < len(cols) else "-"
-            nii = cols[idx_nii].get_text(" ", strip=True) if idx_nii is not None and idx_nii < len(cols) else "-"
-            retail = cols[idx_rtl].get_text(" ", strip=True) if idx_rtl is not None and idx_rtl < len(cols) else "-"
+            # শর্ত ২: Mainboard 20%+ এবং SME 40%+
+            if category == "Mainboard" and gmp_pct < 20:
+                continue
+            if category == "SME" and gmp_pct < 40:
+                continue
 
-            filtered_ipos.append({
-                "name": clean_name,
-                "is_sme": is_sme,
-                "status": status,
-                "gmp": gmp_text,
-                "gmp_pct": gmp_pct,
-                "sub": sub_text,
-                "qib": qib,
-                "nii": nii,
-                "retail": retail,
-                "open_date": open_date,
-                "close_date": close_date,
-                "listing_date": listing_date,
+            qib = cols[qib_idx] if qib_idx != -1 and qib_idx < len(cols) else "-"
+            snii = cols[snii_idx] if snii_idx != -1 and snii_idx < len(cols) else "-"
+            bnii = cols[bnii_idx] if bnii_idx != -1 and bnii_idx < len(cols) else "-"
+            # যদি আলাদা Small/Big NII না থাকে, সাধারণ NII দেখাবে
+            if snii == "-" and bnii == "-" and nii_idx != -1 and nii_idx < len(cols):
+                snii = cols[nii_idx]
+                bnii = "-"
+            retail = cols[ret_idx] if ret_idx != -1 and ret_idx < len(cols) else "-"
+
+            results.append({
+                "name": name,
+                "category": category,
+                "gmp": f"₹{gmp_val:.0f}" if gmp_val else "-",
+                "gmp_pct": f"{gmp_pct:.1f}%",
+                "gmp_pct_num": gmp_pct,
+                "open": open_str or "-",
+                "close": close_str or "-",
+                "qib": qib or "-",
+                "snii": snii or "-",
+                "bnii": bnii or "-",
+                "retail": retail or "-",
                 "source": source_name,
             })
 
-    return filtered_ipos
+        if results:
+            break
+
+    results.sort(key=lambda x: x["gmp_pct_num"], reverse=True)
+    return results
 
 
-def fetch_from_sources():
-    """একাধিক ওয়েবসাইট থেকে পর্যায়ক্রমে ডেটা আনার চেষ্টা করবে"""
-    sources = [
-        ("InvestorGain", "https://www.investorgain.com/report/live-ipo-gmp/331/all/"),
-        ("IPOWatch", "https://ipowatch.in/ipo-grey-market-premium-latest-ipo-gmp/"),
-        ("Chittorgarh", "https://www.chittorgarh.com/report/ipo-gmp-latest-live/83/"),
-        ("IPODekho", "https://www.ipodekho.com/gmp"),
-    ]
-
-    all_found = []
-    seen_names = set()
-
-    for name, url in sources:
+def fetch_ipo_data_multi_source():
+    """প্রথম যে ওয়েবসাইটটি থেকে ডেটা পাওয়া যাবে, সেটিই অটোমেটিক ব্যবহার করবে।"""
+    for src in SOURCES:
         try:
-            print(f"[{name}] থেকে ডেটা চেক করা হচ্ছে...")
-            res = requests.get(url, headers=HEADERS, timeout=15)
-            if res.status_code != 200:
-                print(f"[{name}] ব্লক বা এরর স্ট্যাটাস: {res.status_code}")
-                continue
-
-            soup = BeautifulSoup(res.text, "html.parser")
-            ipos = parse_generic_table(soup, name)
-
-            print(f"[{name}] থেকে শর্ত পূরণকারী {len(ipos)}টি IPO পাওয়া গেছে।")
-            for ipo in ipos:
-                # একই IPO একাধিক সাইটে থাকলে ডুপ্লিকেট বাদ দেবে
-                key = re.sub(r'[^a-z0-9]', '', ipo["name"].lower())
-                if key not in seen_names:
-                    seen_names.add(key)
-                    all_found.append(ipo)
-
+            print(f"Trying source: {src['name']} ({src['url']})")
+            resp = requests.get(src["url"], headers=HEADERS, timeout=20)
+            resp.raise_for_status()
+            soup = BeautifulSoup(resp.text, "html.parser")
+            ipos = parse_table_generic(soup, src["name"])
+            if ipos:
+                print(f"Success! Found {len(ipos)} filtered IPOs from {src['name']}.")
+                return ipos, src["name"]
+            else:
+                print(f"No matching IPOs or table changed on {src['name']}, trying next...")
         except Exception as e:
-            print(f"[{name}] লোড করতে সমস্যা: {e}")
+            print(f"Failed to fetch from {src['name']}: {e}")
+    return [], "None"
 
-    return all_found
 
-
-def send_telegram_alert(ipos):
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID or not ipos:
-        return
-
-    cache = {}
-    if os.path.exists(CACHE_FILE):
-        try:
-            with open(CACHE_FILE, "r", encoding="utf-8") as f:
-                cache = json.load(f)
-        except Exception:
-            cache = {}
-
-    new_alerts = []
-    for ipo in ipos:
-        name = ipo["name"]
-        gmp_pct = ipo["gmp_pct"]
-        if name not in cache or abs(gmp_pct - cache[name]) >= 5:
-            new_alerts.append(ipo)
-            cache[name] = gmp_pct
-
-    with open(CACHE_FILE, "w", encoding="utf-8") as f:
-        json.dump(cache, f, indent=2, ensure_ascii=False)
-
-    if not new_alerts:
-        print("নতুন কোনো GMP অ্যালার্ট নেই।")
-        return
-
-    msg = "🚀 *লাইভ IPO GMP অ্যালার্ট (20%+ MB | 40%+ SME)*\n\n"
-    for ipo in new_alerts:
-        cat = "SME" if ipo["is_sme"] else "Mainboard"
-        msg += (
-            f"📌 *{ipo['name']}* ({cat})\n"
-            f"🌐 সোর্স: `{ipo['source']}`\n"
-            f"📊 স্ট্যাটাস: `{ipo['status']}`\n"
-            f"💰 GMP: *{ipo['gmp']}* ({ipo['gmp_pct']}%)\n"
-            f"📅 আবেদন: `{ipo['open_date']} - {ipo['close_date']}`\n"
-            f"🎯 লিস্টিং: `{ipo['listing_date']}`\n"
-            f"📈 সাবস্ক্রিপশন: `{ipo['sub']}`\n"
-            f"   └ QIB: `{ipo['qib']}` | NII: `{ipo['nii']}` | RTL: `{ipo['retail']}`\n"
-            f"──────────────────\n"
+def build_telegram_message(ipos, source_name):
+    now_str = datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")
+    if not ipos:
+        return (
+            f"<b>📊 IPO GMP Alert</b>\n"
+            f"Updated: {now_str}\n\n"
+            f"বর্তমানে কোনো Mainboard (≥20%) বা SME (≥40%) Upcoming/Running IPO পাওয়া যায়নি।"
         )
 
+    header = (
+        f"{'IPO':<15} {'CAT':<3} {'GMP%':<6} {'QIB':<5} {'sNII':<5} {'bNII':<5} {'RET':<5}\n"
+        + "-" * 50
+    )
+    lines = [header]
+    for item in ipos:
+        cat_short = "SME" if item["category"] == "SME" else "MB"
+        lines.append(
+            f"{item['name'][:14]:<15} "
+            f"{cat_short:<3} "
+            f"{item['gmp_pct']:<6} "
+            f"{str(item['qib'])[:5]:<5} "
+            f"{str(item['snii'])[:5]:<5} "
+            f"{str(item['bnii'])[:5]:<5} "
+            f"{str(item['retail'])[:5]:<5}"
+        )
+
+    table_text = "\n".join(lines)
+    return (
+        f"<b>📊 Upcoming / Running IPO Alert</b>\n"
+        f"Source: {source_name} | Mainboard ≥20% | SME ≥40%\n"
+        f"Updated: {now_str}\n\n"
+        f"<pre>{html.escape(table_text)}</pre>"
+    )
+
+
+def send_telegram(message: str):
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        print("Telegram credentials missing. Skipping Telegram send.")
+        return
     url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload = {"chat_id": TELEGRAM_CHAT_ID, "text": msg, "parse_mode": "Markdown"}
-    try:
-        r = requests.post(url, json=payload, timeout=15)
-        if r.status_code == 200:
-            print("Telegram অ্যালার্ট সফলভাবে পাঠানো হয়েছে।")
-        else:
-            print("Telegram এরর:", r.text)
-    except Exception as e:
-        print("Telegram পাঠাতে সমস্যা:", e)
-
-
-def main():
-    ipos = fetch_from_sources()
-    data = {
-        "last_updated": get_ist_time(),
-        "ipos": ipos,
+    payload = {
+        "chat_id": TELEGRAM_CHAT_ID,
+        "text": message,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
     }
+    resp = requests.post(url, json=payload, timeout=20)
+    resp.raise_for_status()
+    print("Telegram alert sent successfully.")
 
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
 
-    if not os.path.exists(CACHE_FILE):
-        with open(CACHE_FILE, "w", encoding="utf-8") as f:
-            json.dump({}, f)
+def generate_html_dashboard(ipos, source_name):
+    now_str = datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")
+    rows_html = ""
+    if not ipos:
+        rows_html = '<tr><td colspan="8" style="text-align:center;padding:20px;">বর্তমানে শর্তানুযায়ী কোনো Upcoming/Running IPO নেই।</td></tr>'
+    else:
+        for item in ipos:
+            badge_color = "#16a34a" if item["category"] == "Mainboard" else "#2563eb"
+            rows_html += f"""
+            <tr>
+                <td><strong>{html.escape(item['name'])}</strong></td>
+                <td><span class="badge" style="background:{badge_color}">{item['category']}</span></td>
+                <td>{item['gmp']} ({item['gmp_pct']})</td>
+                <td>{item['close']}</td>
+                <td>{item['qib']}</td>
+                <td>{item['snii']}</td>
+                <td>{item['bnii']}</td>
+                <td>{item['retail']}</td>
+            </tr>"""
 
-    print(f"মোট {len(ipos)}টি ফিল্টার্ড IPO সেভ করা হয়েছে।")
-    send_telegram_alert(ipos)
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live IPO GMP & Subscription Tracker</title>
+  <style>
+    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }}
+    .container {{ max-width: 1000px; margin: auto; background: #1e293b; padding: 20px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }}
+    h1 {{ margin: 0 0 6px; font-size: 20px; }}
+    .meta {{ color: #94a3b8; font-size: 13px; margin-bottom: 16px; }}
+    .table-wrap {{ overflow-x: auto; }}
+    table {{ width: 100%; border-collapse: collapse; min-width: 650px; font-size: 14px; }}
+    th, td {{ padding: 10px 12px; text-align: left; border-bottom: 1px solid #334155; }}
+    th {{ background: #0f172a; color: #cbd5e1; position: sticky; top: 0; }}
+    .badge {{ padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; }}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📊 Upcoming / Running IPO Tracker</h1>
+    <div class="meta">Source: {source_name} • Filter: Mainboard ≥ 20% GMP | SME ≥ 40% GMP • Updated: {now_str}</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>IPO Name</th>
+            <th>Category</th>
+            <th>GMP (%)</th>
+            <th>Close Date</th>
+            <th>QIB</th>
+            <th>Small NII</th>
+            <th>Big NII</th>
+            <th>Retail</th>
+          </tr>
+        </thead>
+        <tbody>{rows_html}</tbody>
+      </table>
+    </div>
+  </div>
+</body>
+</html>"""
+
+    with open("index.html", "w", encoding="utf-8") as f:
+        f.write(page)
+    with open("data.json", "w", encoding="utf-8") as f:
+        json.dump({"updated_at": now_str, "source": source_name, "ipos": ipos}, f, ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":
-    main()
+    ipos, source_name = fetch_ipo_data_multi_source()
+    generate_html_dashboard(ipos, source_name)
+    msg = build_telegram_message(ipos, source_name)
+    send_telegram(msg)
