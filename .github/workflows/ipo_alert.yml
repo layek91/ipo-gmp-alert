@@ -1,0 +1,39 @@
+name: IPO GMP & Subscription Auto Update
+
+on:
+  schedule:
+    # প্রতি ২ ঘণ্টা পরপর চলবে (UTC সময়; প্রয়োজনে বদলাতে পারেন)
+    - cron: "0 */2 * * *"
+  workflow_dispatch: # ম্যানুয়ালি রান করার বাটন
+
+permissions:
+  contents: write
+
+jobs:
+  update-and-notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run IPO tracker script
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python ipo_tracker.py
+
+      - name: Commit updated table for GitHub Pages / App
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add index.html data.json
+          git diff --staged --quiet || (git commit -m "Auto update IPO table" && git push)
