@@ -218,28 +218,29 @@ def build_telegram_message(ipos, source_name):
         f"Updated: {now_str}\n\n"
         f"<pre>{html.escape(table_text)}</pre>"
     )
-    def send_telegram(message: str):
-  if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-    print("Telegram credentials missing. Skipping Telegram send.")
-    return
-  url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-  payload = {
-      "chat_id": TELEGRAM_CHAT_ID,
-      "text": message,
-      "parse_mode": "HTML",
-      "disable_web_page_preview": True,
-  }
-  resp = requests.post(url, json=payload, timeout=20)
-  if not resp.ok:
-    print(f"Telegram Error ({resp.status_code}): {resp.text}")
-    # যদি HTML এরর হয়, প্লেইন টেক্সটে আবার চেষ্টা করবে
-    plain_payload = {
+   
+def send_telegram(message: str):
+    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        print("Telegram credentials missing. Skipping Telegram send.")
+        return
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    payload = {
         "chat_id": TELEGRAM_CHAT_ID,
-        "text": re.sub(r"<[^>]+>", "", message),
+        "text": message,
+        "parse_mode": "HTML",
         "disable_web_page_preview": True,
     }
-    resp2 = requests.post(url, json=plain_payload, timeout=20)
-    if not resp2.ok:
-      print(f"Telegram Fallback Error ({resp2.status_code}): {resp2.text}")
-      resp2.raise_for_status()
-  print("Telegram alert sent successfully.")
+    resp = requests.post(url, json=payload, timeout=20)
+    if not resp.ok:
+        print(f"Telegram Error ({resp.status_code}): {resp.text}")
+        # যদি HTML এরর হয়, প্লেইন টেক্সটে আবার চেষ্টা করবে
+        plain_payload = {
+            "chat_id": TELEGRAM_CHAT_ID,
+            "text": re.sub(r"<[^>]+>", "", message),
+            "disable_web_page_preview": True,
+        }
+        resp2 = requests.post(url, json=plain_payload, timeout=20)
+        if not resp2.ok:
+            print(f"Telegram Fallback Error ({resp2.status_code}): {resp2.text}")
+            resp2.raise_for_status()
+    print("Telegram alert sent successfully.")
