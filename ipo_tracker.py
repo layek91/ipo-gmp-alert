@@ -218,95 +218,28 @@ def build_telegram_message(ipos, source_name):
         f"Updated: {now_str}\n\n"
         f"<pre>{html.escape(table_text)}</pre>"
     )
-
-
-def send_telegram(message: str):
-    if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
-        print("Telegram credentials missing. Skipping Telegram send.")
-        return
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
-    payload = {
+    def send_telegram(message: str):
+  if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+    print("Telegram credentials missing. Skipping Telegram send.")
+    return
+  url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+  payload = {
+      "chat_id": TELEGRAM_CHAT_ID,
+      "text": message,
+      "parse_mode": "HTML",
+      "disable_web_page_preview": True,
+  }
+  resp = requests.post(url, json=payload, timeout=20)
+  if not resp.ok:
+    print(f"Telegram Error ({resp.status_code}): {resp.text}")
+    # যদি HTML এরর হয়, প্লেইন টেক্সটে আবার চেষ্টা করবে
+    plain_payload = {
         "chat_id": TELEGRAM_CHAT_ID,
-        "text": message,
-        "parse_mode": "HTML",
+        "text": re.sub(r"<[^>]+>", "", message),
         "disable_web_page_preview": True,
     }
-    resp = requests.post(url, json=payload, timeout=20)
-    resp.raise_for_status()
-    print("Telegram alert sent successfully.")
-
-
-def generate_html_dashboard(ipos, source_name):
-    now_str = datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")
-    rows_html = ""
-    if not ipos:
-        rows_html = '<tr><td colspan="8" style="text-align:center;padding:20px;">বর্তমানে শর্তানুযায়ী কোনো Upcoming/Running IPO নেই।</td></tr>'
-    else:
-        for item in ipos:
-            badge_color = "#16a34a" if item["category"] == "Mainboard" else "#2563eb"
-            rows_html += f"""
-            <tr>
-                <td><strong>{html.escape(item['name'])}</strong></td>
-                <td><span class="badge" style="background:{badge_color}">{item['category']}</span></td>
-                <td>{item['gmp']} ({item['gmp_pct']})</td>
-                <td>{item['close']}</td>
-                <td>{item['qib']}</td>
-                <td>{item['snii']}</td>
-                <td>{item['bnii']}</td>
-                <td>{item['retail']}</td>
-            </tr>"""
-
-    page = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live IPO GMP & Subscription Tracker</title>
-  <style>
-    body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; }}
-    .container {{ max-width: 1000px; margin: auto; background: #1e293b; padding: 20px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); }}
-    h1 {{ margin: 0 0 6px; font-size: 20px; }}
-    .meta {{ color: #94a3b8; font-size: 13px; margin-bottom: 16px; }}
-    .table-wrap {{ overflow-x: auto; }}
-    table {{ width: 100%; border-collapse: collapse; min-width: 650px; font-size: 14px; }}
-    th, td {{ padding: 10px 12px; text-align: left; border-bottom: 1px solid #334155; }}
-    th {{ background: #0f172a; color: #cbd5e1; position: sticky; top: 0; }}
-    .badge {{ padding: 2px 8px; border-radius: 999px; color: #fff; font-size: 11px; font-weight: 600; }}
-  </style>
-</head>
-<body>
-  <div class="container">
-    <h1>📊 Upcoming / Running IPO Tracker</h1>
-    <div class="meta">Source: {source_name} • Filter: Mainboard ≥ 20% GMP | SME ≥ 40% GMP • Updated: {now_str}</div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>IPO Name</th>
-            <th>Category</th>
-            <th>GMP (%)</th>
-            <th>Close Date</th>
-            <th>QIB</th>
-            <th>Small NII</th>
-            <th>Big NII</th>
-            <th>Retail</th>
-          </tr>
-        </thead>
-        <tbody>{rows_html}</tbody>
-      </table>
-    </div>
-  </div>
-</body>
-</html>"""
-
-    with open("index.html", "w", encoding="utf-8") as f:
-        f.write(page)
-    with open("data.json", "w", encoding="utf-8") as f:
-        json.dump({"updated_at": now_str, "source": source_name, "ipos": ipos}, f, ensure_ascii=False, indent=2)
-
-
-if __name__ == "__main__":
-    ipos, source_name = fetch_ipo_data_multi_source()
-    generate_html_dashboard(ipos, source_name)
-    msg = build_telegram_message(ipos, source_name)
-    send_telegram(msg)
+    resp2 = requests.post(url, json=plain_payload, timeout=20)
+    if not resp2.ok:
+      print(f"Telegram Fallback Error ({resp2.status_code}): {resp2.text}")
+      resp2.raise_for_status()
+  print("Telegram alert sent successfully.")
