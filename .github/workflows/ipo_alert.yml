@@ -2,9 +2,8 @@ name: IPO GMP & Subscription Auto Update
 
 on:
   schedule:
-    # প্রতি ২ ঘণ্টা পরপর চলবে (UTC সময়; প্রয়োজনে বদলাতে পারেন)
     - cron: "0 */2 * * *"
-  workflow_dispatch: # ম্যানুয়ালি রান করার বাটন
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,10 +14,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
